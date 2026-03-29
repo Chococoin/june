@@ -6,13 +6,21 @@
   "scripts": {
     "start": "node bot.js"
   },
-  "keywords": ["telegram", "bot", "email", "invitation", "telegraf", "mailersend"],
+  "keywords": [
+    "telegram",
+    "bot",
+    "email",
+    "invitation",
+    "telegraf",
+    "mailersend"
+  ],
   "author": "chocos",
   "license": "MIT",
   "dependencies": {
     "dotenv": "^17.3.1",
     "mailersend": "^2.6.0",
     "mongoose": "^9.3.3",
+    "nodemailer": "^8.0.4",
     "telegraf": "^4.16.3"
   }
 }

@@ -1,13 +1,4 @@
-const { MailerSend, EmailParams, Sender, Recipient } = require('mailersend')
-
-const mailersend = new MailerSend({
-  apiKey: process.env.MAILERSEND_API_KEY || ''
-})
-
-const sentFrom = new Sender(
-  process.env.MAILERSEND_FROM_EMAIL || 'noreply@example.com',
-  process.env.MAILERSEND_FROM_NAME || 'Telegram Group'
-)
+const nodemailer = require('nodemailer')
 
 function buildHTML (inviterName, groupTitle, inviteLink) {
   return `
@@ -28,21 +19,52 @@ function buildHTML (inviterName, groupTitle, inviteLink) {
   `
 }
 
+function createTransport () {
+  if (process.env.MAILERSEND_API_KEY) {
+    const { MailerSend, EmailParams, Sender, Recipient } = require('mailersend')
+    return { type: 'mailersend', MailerSend, EmailParams, Sender, Recipient }
+  }
+  return { type: 'sendmail', transporter: nodemailer.createTransport({ sendmail: true }) }
+}
+
 async function sendInvitation (email, inviterName, groupTitle, inviteLink) {
-  const recipients = [new Recipient(email)]
-  const emailParams = new EmailParams()
-    .setFrom(sentFrom)
-    .setTo(recipients)
-    .setSubject(`${inviterName} invited you to join ${groupTitle} on Telegram`)
-    .setHtml(buildHTML(inviterName, groupTitle, inviteLink))
-    .setText(`${inviterName} invited you to join ${groupTitle}. Click here to join: ${inviteLink}`)
+  const subject = `${inviterName} invited you to join ${groupTitle} on Telegram`
+  const html = buildHTML(inviterName, groupTitle, inviteLink)
+  const text = `${inviterName} invited you to join ${groupTitle}. Click here to join: ${inviteLink}`
+
+  const transport = createTransport()
 
   try {
-    await mailersend.email.send(emailParams)
-    console.log(`Invitation email sent to ${email}`)
+    if (transport.type === 'mailersend') {
+      const { MailerSend, EmailParams, Sender, Recipient } = transport
+      const mailersend = new MailerSend({ apiKey: process.env.MAILERSEND_API_KEY })
+      const sentFrom = new Sender(
+        process.env.MAILERSEND_FROM_EMAIL || 'noreply@example.com',
+        process.env.MAILERSEND_FROM_NAME || 'Telegram Group'
+      )
+      const emailParams = new EmailParams()
+        .setFrom(sentFrom)
+        .setTo([new Recipient(email)])
+        .setSubject(subject)
+        .setHtml(html)
+        .setText(text)
+      await mailersend.email.send(emailParams)
+    } else {
+      const fromName = process.env.MAILERSEND_FROM_NAME || 'June Bot'
+      const fromEmail = process.env.MAILERSEND_FROM_EMAIL || 'june-bot@localhost'
+      await transport.transporter.sendMail({
+        from: `"${fromName}" <${fromEmail}>`,
+        to: email,
+        subject,
+        html,
+        text
+      })
+    }
+
+    console.log(`Invitation email sent to ${email} (via ${transport.type})`)
     return true
   } catch (error) {
-    console.error('MailerSend error:', error)
+    console.error(`Email error (${transport.type}):`, error)
     return false
   }
 }
